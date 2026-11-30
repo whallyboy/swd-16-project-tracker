@@ -52,7 +52,7 @@ function normalizeTask(row: Record<string, unknown>): Task {
   };
 }
 
-export async function getProjects(): Promise<Project[]> {
+export async function getProjects(userId: number): Promise<Project[]> {
   const rows = await sql`
     SELECT
       p.id,
@@ -64,6 +64,7 @@ export async function getProjects(): Promise<Project[]> {
       COUNT(t.id) FILTER (WHERE t.status = 'done')::int AS done_tasks
     FROM projects AS p
     LEFT JOIN tasks AS t ON t.project_id = p.id
+    WHERE p.owner_id = ${userId}
     GROUP BY p.id
     ORDER BY p.created_at DESC, p.id DESC
   `;
@@ -71,7 +72,7 @@ export async function getProjects(): Promise<Project[]> {
   return rows as Project[];
 }
 
-export async function getProject(id: number): Promise<Project | null> {
+export async function getProject(userId: number, id: number): Promise<Project | null> {
   const rows = await sql`
     SELECT
       p.id,
@@ -83,7 +84,7 @@ export async function getProject(id: number): Promise<Project | null> {
       COUNT(t.id) FILTER (WHERE t.status = 'done')::int AS done_tasks
     FROM projects AS p
     LEFT JOIN tasks AS t ON t.project_id = p.id
-    WHERE p.id = ${id}
+    WHERE p.id = ${id} AND p.owner_id = ${userId}
     GROUP BY p.id
   `;
 
@@ -91,6 +92,7 @@ export async function getProject(id: number): Promise<Project | null> {
 }
 
 export async function getTasks(
+  userId: number,
   projectId: number,
   filters: TaskFilters = {},
 ): Promise<Task[]> {
@@ -108,7 +110,9 @@ export async function getTasks(
       t.due_date,
       t.created_at
     FROM tasks AS t
+    JOIN projects AS p ON t.project_id = p.id
     WHERE t.project_id = ${projectId}
+      AND p.owner_id = ${userId}
       AND (${status}::text IS NULL OR t.status = ${status})
       AND (${priority}::text IS NULL OR t.priority = ${priority})
       AND (${query}::text IS NULL OR t.title ILIKE '%' || ${query} || '%')
@@ -141,14 +145,14 @@ export interface ProjectCompletion {
   done: number;
 }
 
-export async function getStats(): Promise<{
+export async function getStats(userId: number): Promise<{
   overview: StatsOverview;
   overdue: Task[];
 }> {
   const [overviewRows, overdueRows] = await sql.transaction([
     sql`
       SELECT
-        (SELECT COUNT(*)::int FROM projects) AS total_projects,
+        (SELECT COUNT(*)::int FROM projects WHERE owner_id = ${userId}) AS total_projects,
         COUNT(*)::int AS total_tasks,
         COUNT(*) FILTER (WHERE status = 'todo')::int AS todo,
         COUNT(*) FILTER (WHERE status = 'doing')::int AS doing,
@@ -162,14 +166,17 @@ export async function getStats(): Promise<{
             AND status <> 'done'
         )::int AS overdue
       FROM tasks
+      WHERE project_id IN (SELECT id FROM projects WHERE owner_id = ${userId})
     `,
     sql`
-      SELECT id, project_id, title, status, priority, due_date, created_at
-      FROM tasks
-      WHERE due_date IS NOT NULL
-        AND due_date < CURRENT_DATE
-        AND status <> 'done'
-      ORDER BY due_date ASC, id ASC
+      SELECT t.id, t.project_id, t.title, t.status, t.priority, t.due_date, t.created_at
+      FROM tasks AS t
+      JOIN projects AS p ON t.project_id = p.id
+      WHERE p.owner_id = ${userId}
+        AND t.due_date IS NOT NULL
+        AND t.due_date < CURRENT_DATE
+        AND t.status <> 'done'
+      ORDER BY t.due_date ASC, t.id ASC
     `,
   ]);
 
@@ -179,7 +186,7 @@ export async function getStats(): Promise<{
   };
 }
 
-export async function getProjectCompletion(): Promise<ProjectCompletion[]> {
+export async function getProjectCompletion(userId: number): Promise<ProjectCompletion[]> {
   const rows = await sql`
     SELECT
       p.id,
@@ -189,6 +196,7 @@ export async function getProjectCompletion(): Promise<ProjectCompletion[]> {
       COUNT(t.id) FILTER (WHERE t.status = 'done')::int AS done
     FROM projects AS p
     LEFT JOIN tasks AS t ON t.project_id = p.id
+    WHERE p.owner_id = ${userId}
     GROUP BY p.id
     ORDER BY p.name ASC
   `;

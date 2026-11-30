@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { getStats, getProjectCompletion } from "@/lib/queries";
+import { requireUser } from "@/lib/session";
 
 function Bar({
   label,
@@ -57,9 +58,10 @@ function StatCard({
 }
 
 export default async function StatsPage() {
+  const { id: userId } = await requireUser();
   const [{ overview, overdue }, projectCompletion] = await Promise.all([
-    getStats(),
-    getProjectCompletion(),
+    getStats(userId),
+    getProjectCompletion(userId),
   ]);
 
   return (
