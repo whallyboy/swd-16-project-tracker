@@ -12,6 +12,7 @@ import {
   ProjectRef,
   type ActionState,
 } from "@/lib/validation";
+import { requireUser } from "@/lib/session";
 
 function toFieldErrors(error: z.ZodError): Record<string, string[]> {
   const errors: Record<string, string[]> = {};
@@ -22,10 +23,18 @@ function toFieldErrors(error: z.ZodError): Record<string, string[]> {
   return errors;
 }
 
+function checkRowCount(result: { count: number }, action: string): ActionState | null {
+  if (result.count === 0) {
+    return { ok: false, errors: { form: [`${action}: no matching row found (forbidden or not found)`] } };
+  }
+  return null;
+}
+
 export async function createProject(
   _prev: ActionState,
   formData: FormData,
 ): Promise<ActionState> {
+  const { id: userId } = await requireUser();
   const parsed = ProjectInput.safeParse({
     name: formData.get("name"),
     description: formData.get("description") ?? "",
@@ -39,8 +48,8 @@ export async function createProject(
   const { name, description, color } = parsed.data;
 
   await sql`
-    INSERT INTO projects (name, description, color)
-    VALUES (${name}, ${description}, ${color === "" ? "#6366f1" : color})
+    INSERT INTO projects (name, description, color, owner_id)
+    VALUES (${name}, ${description}, ${color === "" ? "#6366f1" : color}, ${userId})
   `;
 
   revalidatePath("/");
@@ -51,6 +60,7 @@ export async function createTask(
   _prev: ActionState,
   formData: FormData,
 ): Promise<ActionState> {
+  const { id: userId } = await requireUser();
   const parsed = TaskInput.safeParse({
     projectId: formData.get("projectId"),
     title: formData.get("title"),
@@ -65,10 +75,16 @@ export async function createTask(
 
   const { projectId, title, status, priority, due_date } = parsed.data;
 
-  await sql`
+  const result = await sql`
     INSERT INTO tasks (project_id, title, status, priority, due_date)
-    VALUES (${projectId}, ${title}, ${status}, ${priority}, ${due_date ?? null})
+    SELECT ${projectId}, ${title}, ${status}, ${priority}, ${due_date ?? null}
+    FROM projects
+    WHERE projects.id = ${projectId} AND projects.owner_id = ${userId}
+    RETURNING 1
   `;
+
+  const err = checkRowCount({ count: result.length }, "createTask");
+  if (err) return err;
 
   revalidatePath("/");
   revalidatePath(`/projects/${projectId}`);
@@ -79,6 +95,7 @@ export async function updateTaskStatus(
   _prev: ActionState,
   formData: FormData,
 ): Promise<ActionState> {
+  const { id: userId } = await requireUser();
   const ref = TaskRef.safeParse({
     taskId: formData.get("taskId"),
     projectId: formData.get("projectId"),
@@ -94,11 +111,19 @@ export async function updateTaskStatus(
 
   const { taskId, projectId } = ref.data;
 
-  await sql`
+  const result = await sql`
     UPDATE tasks
     SET status = ${status.data.status}
-    WHERE id = ${taskId} AND project_id = ${projectId}
+    FROM projects
+    WHERE tasks.id = ${taskId}
+      AND tasks.project_id = projects.id
+      AND projects.owner_id = ${userId}
+      AND tasks.project_id = ${projectId}
+    RETURNING 1
   `;
+
+  const err = checkRowCount({ count: result.length }, "updateTaskStatus");
+  if (err) return err;
 
   revalidatePath(`/projects/${projectId}`);
   revalidatePath("/");
@@ -109,6 +134,7 @@ export async function deleteTask(
   _prev: ActionState,
   formData: FormData,
 ): Promise<ActionState> {
+  const { id: userId } = await requireUser();
   const ref = TaskRef.safeParse({
     taskId: formData.get("taskId"),
     projectId: formData.get("projectId"),
@@ -120,10 +146,18 @@ export async function deleteTask(
 
   const { taskId, projectId } = ref.data;
 
-  await sql`
+  const result = await sql`
     DELETE FROM tasks
-    WHERE id = ${taskId} AND project_id = ${projectId}
+    USING projects
+    WHERE tasks.id = ${taskId}
+      AND tasks.project_id = projects.id
+      AND projects.owner_id = ${userId}
+      AND tasks.project_id = ${projectId}
+    RETURNING 1
   `;
+
+  const err = checkRowCount({ count: result.length }, "deleteTask");
+  if (err) return err;
 
   revalidatePath(`/projects/${projectId}`);
   revalidatePath("/");
@@ -134,6 +168,7 @@ export async function deleteProject(
   _prev: ActionState,
   formData: FormData,
 ): Promise<ActionState> {
+  const { id: userId } = await requireUser();
   const parsed = ProjectRef.safeParse({ projectId: formData.get("projectId") });
 
   if (!parsed.success) {
@@ -142,8 +177,30 @@ export async function deleteProject(
 
   const { projectId } = parsed.data;
 
-  await sql`DELETE FROM projects WHERE id = ${projectId}`;
+  const result = await sql`
+    DELETE FROM projects
+    WHERE id = ${projectId} AND owner_id = ${userId}
+    RETURNING 1
+  `;
+
+  const err = checkRowCount({ count: result.length }, "deleteProject");
+  if (err) return err;
 
   revalidatePath("/");
   redirect("/");
+}
+
+export async function deleteAccount(formData: FormData): Promise<void> {
+  const { id: userId } = await requireUser();
+  const confirm = formData.get("confirm");
+
+  if (confirm !== "DELETE") {
+    // Can't return error in form action, redirect with error param
+    redirect("/settings?error=confirm");
+  }
+
+  await sql`DELETE FROM users WHERE id = ${userId}`;
+
+  const { signOut } = await import("@/auth");
+  await signOut({ redirectTo: "/" });
 }

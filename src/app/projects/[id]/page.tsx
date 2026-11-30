@@ -1,11 +1,13 @@
 import Link from "next/link";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { auth } from "@/auth";
 import { getProject, getTasks } from "@/lib/queries";
 import type { TaskPriority } from "@/lib/queries";
 import { NewTaskForm } from "./new-task-form";
 import { KanbanBoard } from "./kanban-board";
 import { DeleteProjectForm } from "./delete-project-form";
+import { requireUser } from "@/lib/session";
 
 const PRIORITIES: TaskPriority[] = ["low", "medium", "high"];
 
@@ -27,7 +29,13 @@ export async function generateMetadata({
     return { title: "Project not found" };
   }
 
-  const project = await getProject(projectId);
+  const session = await auth();
+  const userId = session?.user?.id;
+  if (!userId) {
+    return { title: "Project not found" };
+  }
+
+  const project = await getProject(userId, projectId);
   if (!project) {
     return { title: "Project not found" };
   }
@@ -47,6 +55,7 @@ export default async function ProjectPage({
   params: Promise<{ id: string }>;
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
+  const { id: userId } = await requireUser();
   const { id } = await params;
   const projectId = Number(id);
 
@@ -54,7 +63,7 @@ export default async function ProjectPage({
     notFound();
   }
 
-  const project = await getProject(projectId);
+  const project = await getProject(userId, projectId);
   if (!project) {
     notFound();
   }
@@ -63,7 +72,7 @@ export default async function ProjectPage({
   const priority = parsePriority(search.priority);
   const q = typeof search.q === "string" && search.q.trim() ? search.q.trim() : undefined;
 
-  const tasks = await getTasks(projectId, { priority, q });
+  const tasks = await getTasks(userId, projectId, { priority, q });
   const percent =
     project.total_tasks > 0
       ? Math.round((project.done_tasks / project.total_tasks) * 100)

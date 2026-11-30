@@ -2,6 +2,7 @@ import Link from "next/link";
 import { getProjects } from "@/lib/queries";
 import type { Project } from "@/lib/queries";
 import { NewProjectForm } from "@/app/new-project-form";
+import { requireUser } from "@/lib/session";
 
 function ProgressBar({ done, total }: { done: number; total: number }) {
   const percent = total > 0 ? Math.round((done / total) * 100) : 0;
@@ -63,7 +64,8 @@ function ProjectCard({ project }: { project: Project }) {
 }
 
 export default async function Home() {
-  const projects = await getProjects();
+  const { id: userId } = await requireUser();
+  const projects = await getProjects(userId);
 
   return (
     <div className="flex flex-1 justify-center bg-zinc-50 px-4 py-12 font-sans dark:bg-black">
