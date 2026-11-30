@@ -190,17 +190,17 @@ export async function deleteProject(
   redirect("/");
 }
 
-export async function deleteAccount(formData: FormData): Promise<void> {
+export async function deleteAccount(_prev: ActionState, formData: FormData): Promise<ActionState> {
   const { id: userId } = await requireUser();
   const confirm = formData.get("confirm");
 
   if (confirm !== "DELETE") {
-    // Can't return error in form action, redirect with error param
-    redirect("/settings?error=confirm");
+    return { ok: false, errors: { form: ["Please type DELETE to confirm"] } };
   }
 
   await sql`DELETE FROM users WHERE id = ${userId}`;
 
   const { signOut } = await import("@/auth");
   await signOut({ redirectTo: "/" });
+  return { ok: true };
 }

@@ -1,5 +1,5 @@
-import Link from "next/link";
 import { auth, signOut } from "@/auth";
+import { handleGitHubSignIn } from "@/app/actions/signin";
 
 async function handleSignOut() {
   "use server";
@@ -11,12 +11,15 @@ export async function UserMenu() {
 
   if (!session?.user) {
     return (
-      <Link
-        href="/api/auth/signin/github?callbackUrl=/"
-        className="rounded-lg bg-zinc-900 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-zinc-700 dark:bg-white dark:text-zinc-900 dark:hover:bg-zinc-200"
-      >
-        Sign in with GitHub
-      </Link>
+      <form action={handleGitHubSignIn} className="inline">
+        <input type="hidden" name="callbackUrl" value="/" />
+        <button
+          type="submit"
+          className="rounded-lg bg-zinc-900 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-zinc-700 dark:bg-white dark:text-zinc-900 dark:hover:bg-zinc-200"
+        >
+          Sign in with GitHub
+        </button>
+      </form>
     );
   }
 
@@ -27,7 +30,7 @@ export async function UserMenu() {
       {user.image && (
         <img
           src={user.image}
-          alt=""
+          alt={`${user.name ?? "User"}'s avatar`}
           className="h-8 w-8 rounded-full bg-zinc-200 dark:bg-zinc-800"
         />
       )}
