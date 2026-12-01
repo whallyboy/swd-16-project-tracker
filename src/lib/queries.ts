@@ -186,6 +186,125 @@ export async function getStats(userId: number): Promise<{
   };
 }
 
+export interface SearchResultProject {
+  id: number;
+  name: string;
+  description: string | null;
+  color: string | null;
+  match_type: "name" | "description";
+  match_snippet: string;
+}
+
+export interface SearchResultTask {
+  id: number;
+  project_id: number;
+  project_name: string;
+  project_color: string | null;
+  title: string;
+  status: TaskStatus;
+  priority: TaskPriority;
+  due_date: string | null;
+  match_snippet: string;
+}
+
+export interface GlobalSearchResults {
+  projects: SearchResultProject[];
+  tasks: SearchResultTask[];
+}
+
+function highlightMatch(text: string | null, query: string): string {
+  if (!text || !query) return text ?? "";
+  const regex = new RegExp(`(${query.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")})`, "gi");
+  return text.replace(regex, "<mark>$1</mark>");
+}
+
+function snippet(text: string | null, query: string, maxLength = 160): string {
+  if (!text || !query) return text?.slice(0, maxLength) ?? "";
+  const lowerText = text.toLowerCase();
+  const lowerQuery = query.toLowerCase();
+  const index = lowerText.indexOf(lowerQuery);
+  if (index === -1) return text.slice(0, maxLength);
+  const start = Math.max(0, index - 60);
+  const end = Math.min(text.length, start + maxLength);
+  let result = text.slice(start, end);
+  if (start > 0) result = "…" + result;
+  if (end < text.length) result = result + "…";
+  return highlightMatch(result, query);
+}
+
+export async function globalSearch(userId: number, query: string): Promise<GlobalSearchResults> {
+  const trimmedQuery = query.trim();
+  if (!trimmedQuery) return { projects: [], tasks: [] };
+
+  const pattern = `%${trimmedQuery}%`;
+
+  const [projectRows, taskRows] = await sql.transaction([
+    sql`
+      SELECT
+        p.id,
+        p.name,
+        p.description,
+        p.color,
+        CASE
+          WHEN p.name ILIKE ${pattern} THEN 'name'
+          ELSE 'description'
+        END AS match_type
+      FROM projects AS p
+      WHERE p.owner_id = ${userId}
+        AND (p.name ILIKE ${pattern} OR p.description ILIKE ${pattern})
+      ORDER BY
+        CASE WHEN p.name ILIKE ${pattern} THEN 0 ELSE 1 END,
+        p.created_at DESC
+      LIMIT 20
+    `,
+    sql`
+      SELECT
+        t.id,
+        t.project_id,
+        t.title,
+        t.status,
+        t.priority,
+        t.due_date,
+        p.name AS project_name,
+        p.color AS project_color
+      FROM tasks AS t
+      JOIN projects AS p ON t.project_id = p.id
+      WHERE p.owner_id = ${userId}
+        AND t.title ILIKE ${pattern}
+      ORDER BY
+        CASE t.priority WHEN 'high' THEN 1 WHEN 'medium' THEN 2 ELSE 3 END,
+        t.due_date ASC NULLS LAST,
+        t.id ASC
+      LIMIT 50
+    `,
+  ]);
+
+  const projects: SearchResultProject[] = projectRows.map((row) => ({
+    id: Number(row.id),
+    name: String(row.name),
+    description: row.description ?? null,
+    color: row.color ?? null,
+    match_type: row.match_type as "name" | "description",
+    match_snippet: row.match_type === "name"
+      ? highlightMatch(String(row.name), trimmedQuery)
+      : snippet(row.description ?? null, trimmedQuery),
+  }));
+
+  const tasks: SearchResultTask[] = taskRows.map((row) => ({
+    id: Number(row.id),
+    project_id: Number(row.project_id),
+    project_name: String(row.project_name),
+    project_color: row.project_color ?? null,
+    title: String(row.title),
+    status: row.status as TaskStatus,
+    priority: row.priority as TaskPriority,
+    due_date: row.due_date ?? null,
+    match_snippet: highlightMatch(String(row.title), trimmedQuery),
+  }));
+
+  return { projects, tasks };
+}
+
 export async function getProjectCompletion(userId: number): Promise<ProjectCompletion[]> {
   const rows = await sql`
     SELECT

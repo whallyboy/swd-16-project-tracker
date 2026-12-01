@@ -145,37 +145,38 @@ export function KanbanBoard({
 
                       <div className="mt-1 flex items-center justify-between">
                         <div className="flex gap-1">
-                          <button
-                            type="button"
-                            aria-label="Move left"
-                            disabled={!canLeft}
-                            onClick={() =>
-                              move(task, COLUMNS[columnIndex - 1].status)
-                            }
-                            className="rounded-md border border-zinc-200 px-2 py-1 text-xs text-zinc-700 transition-colors hover:bg-zinc-100 disabled:opacity-40 dark:border-zinc-700 dark:text-zinc-200 dark:hover:bg-zinc-800"
-                          >
-                            &larr;
-                          </button>
-                          <button
-                            type="button"
-                            aria-label="Move right"
-                            disabled={!canRight}
-                            onClick={() =>
-                              move(task, COLUMNS[columnIndex + 1].status)
-                            }
-                            className="rounded-md border border-zinc-200 px-2 py-1 text-xs text-zinc-700 transition-colors hover:bg-zinc-100 disabled:opacity-40 dark:border-zinc-700 dark:text-zinc-200 dark:hover:bg-zinc-800"
-                          >
-                            &rarr;
-                          </button>
+<button
+  type="button"
+  aria-label={`Move "${task.title}" to ${COLUMNS[columnIndex - 1].title}`}
+  disabled={!canLeft}
+  onClick={() =>
+    move(task, COLUMNS[columnIndex - 1].status)
+  }
+  className="rounded-md border border-zinc-200 px-2 py-1 text-xs text-zinc-700 transition-colors hover:bg-zinc-100 disabled:opacity-40 dark:border-zinc-700 dark:text-zinc-200 dark:hover:bg-zinc-800"
+>
+  &larr;
+</button>
+<button
+  type="button"
+  aria-label={`Move "${task.title}" to ${COLUMNS[columnIndex + 1].title}`}
+  disabled={!canRight}
+  onClick={() =>
+    move(task, COLUMNS[columnIndex + 1].status)
+  }
+  className="rounded-md border border-zinc-200 px-2 py-1 text-xs text-zinc-700 transition-colors hover:bg-zinc-100 disabled:opacity-40 dark:border-zinc-700 dark:text-zinc-200 dark:hover:bg-zinc-800"
+>
+  &rarr;
+</button>
                         </div>
 
-                        <button
-                          type="button"
-                          onClick={() => remove(task)}
-                          className="rounded-md px-2 py-1 text-xs font-medium text-red-600 transition-colors hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-500/10"
-                        >
-                          Delete
-                        </button>
+<button
+  type="button"
+  onClick={() => remove(task)}
+  aria-label={`Delete "${task.title}"`}
+  className="rounded-md px-2 py-1 text-xs font-medium text-red-600 transition-colors hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-500/10"
+>
+  Delete
+</button>
                       </div>
                     </article>
                   );
