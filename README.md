@@ -1,5 +1,7 @@
 # Project Tracker
 
+![CI](https://github.com/whallyboy/swd-16-project-tracker/actions/workflows/ci.yml/badge.svg)
+
 A small project/task tracker built with the Next.js App Router, Server Components, Server Actions, and Neon Postgres.
 
 ## Features
