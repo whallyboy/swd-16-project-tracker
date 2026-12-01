@@ -63,6 +63,10 @@ export const ProjectRef = z.object({
   projectId: z.coerce.number().int().positive("Invalid project"),
 });
 
+export const SearchInput = z.object({
+  q: z.string().trim().min(1, "Search query is required").max(100, "Max 100 characters"),
+});
+
 export type ActionState =
   | { ok: true }
   | { ok: false; errors: Record<string, string[]> };
