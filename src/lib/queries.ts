@@ -3,11 +3,14 @@ import { sql } from "@/lib/db";
 export type TaskStatus = "todo" | "doing" | "done";
 export type TaskPriority = "low" | "medium" | "high";
 
+export type ProjectStatus = "not_started" | "in_progress" | "done";
+
 export interface Project {
   id: number;
   name: string;
   description: string | null;
   color: string | null;
+  status: ProjectStatus;
   created_at: string;
   total_tasks: number;
   done_tasks: number;
@@ -59,13 +62,14 @@ export async function getProjects(userId: number): Promise<Project[]> {
       p.name,
       p.description,
       p.color,
+      p.status,
       p.created_at,
       COUNT(t.id)::int AS total_tasks,
       COUNT(t.id) FILTER (WHERE t.status = 'done')::int AS done_tasks
     FROM projects AS p
     LEFT JOIN tasks AS t ON t.project_id = p.id
     WHERE p.owner_id = ${userId}
-    GROUP BY p.id
+    GROUP BY p.id, p.status
     ORDER BY p.created_at DESC, p.id DESC
   `;
 

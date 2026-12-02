@@ -81,6 +81,26 @@ export function NewProjectForm() {
           <FieldError errors={errors.color} />
         </div>
 
+        <div>
+          <label
+            htmlFor="project-status"
+            className="mb-1 block text-sm font-medium text-zinc-700 dark:text-zinc-300"
+          >
+            Status
+          </label>
+          <select
+            id="project-status"
+            name="status"
+            defaultValue="not_started"
+            className="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900 outline-none focus:border-zinc-500 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-50"
+          >
+            <option value="not_started">Not Started</option>
+            <option value="in_progress">In Progress</option>
+            <option value="done">Done</option>
+          </select>
+          <FieldError errors={errors.status} />
+        </div>
+
         <div className="flex items-end">
           <button
             type="submit"
