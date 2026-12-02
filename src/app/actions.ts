@@ -40,17 +40,18 @@ export async function createProject(
     name: formData.get("name"),
     description: formData.get("description") ?? "",
     color: formData.get("color") ?? "",
+    status: formData.get("status") ?? "not_started",
   });
 
   if (!parsed.success) {
     return { ok: false, errors: toFieldErrors(parsed.error) };
   }
 
-  const { name, description, color } = parsed.data;
+  const { name, description, color, status } = parsed.data;
 
   await sql`
-    INSERT INTO projects (name, description, color, owner_id)
-    VALUES (${name}, ${description}, ${color === "" ? "#6366f1" : color}, ${userId})
+    INSERT INTO projects (name, description, color, status, owner_id)
+    VALUES (${name}, ${description}, ${color === "" ? "#6366f1" : color}, ${status}, ${userId})
   `;
 
   revalidatePath("/");

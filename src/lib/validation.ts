@@ -1,10 +1,12 @@
 import { z } from "zod";
 
 export const statusEnum = z.enum(["todo", "doing", "done"]);
+export const projectStatusEnum = z.enum(["not_started", "in_progress", "done"]);
 export const priorityEnum = z.enum(["low", "medium", "high"]);
 
 export type TaskStatus = z.infer<typeof statusEnum>;
 export type TaskPriority = z.infer<typeof priorityEnum>;
+export type ProjectStatus = z.infer<typeof projectStatusEnum>;
 
 const hexColorPattern = /^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/;
 const isoDatePattern = /^\d{4}-\d{2}-\d{2}$/;
@@ -36,6 +38,7 @@ export const ProjectInput = z.object({
     .refine((v) => v === "" || hexColorPattern.test(v), {
       message: "Use a hex colour like #6366f1",
     }),
+  status: projectStatusEnum.optional().default("not_started"),
 });
 
 export const TaskInput = z.object({
